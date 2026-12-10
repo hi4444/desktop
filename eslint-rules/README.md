@@ -6,6 +6,12 @@ This document outlines the rules we have added to the GitHub Desktop project and
 
 This project uses rules from a number of sources, but sometimes we need specific rules that aren't available elsewhere. These are added to the `eslint-rules/` directory and are configured in the `.eslintrc.yml` file at the root of the project.
 
+The directory is installed as the local `eslint-plugin-desktop` development
+dependency. Its `index.js` exports the rules, configured as `desktop/<rule>`.
+Editors and plain `npx eslint` load them through `.eslintrc.yml`, without a
+separate `--rulesdir` argument. Run `npm install` after pulling this configuration
+change. When adding a rule, export it from `index.js` as well.
+
 ## Adding rules
 
 If you wish to add a new rule specific to the project, ensure that there isn't an existing rule available from one of the existing plugins used in the project:

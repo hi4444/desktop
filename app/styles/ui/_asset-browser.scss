@@ -69,6 +69,27 @@
   .asset-model {
     display: block;
     width: 100%;
-    max-height: 420px;
+    height: 420px;
+    background: var(--box-background-color);
+    touch-action: none;
+  }
+  .asset-model-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .asset-model-tools label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 100%;
+  }
+  .asset-model-tools select {
+    max-width: 360px;
+  }
+  .asset-texture {
+    max-width: 100%;
+    image-rendering: pixelated;
   }
 }

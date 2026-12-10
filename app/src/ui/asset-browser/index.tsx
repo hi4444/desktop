@@ -1,14 +1,18 @@
 import * as React from 'react'
-import * as Path from 'path'
+import { basename, dirname, extname } from 'path'
 import { Repository } from '../../models/repository'
 import {
   assetKind,
   AssetKind,
+  AssetKinds,
+  isAssetKind,
   listAssets,
   parseNBT,
   readAsset,
 } from '../../lib/asset-browser'
 import { ModelViewer } from './model-viewer'
+import { isAssetModel, pngDataURL } from '../../lib/asset-model'
+export { ModelViewer }
 
 /** Expandable JSON/NBT data, with lazy child rendering and bounded collections. */
 function DataTree({
@@ -61,6 +65,7 @@ interface IPreview {
   readonly value?: unknown
   readonly raw?: string
   readonly audio?: string
+  readonly image?: string
   readonly error?: string
 }
 
@@ -86,14 +91,7 @@ export function AssetBrowser({
   const changeKind = React.useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
       const value = e.currentTarget.value
-      if (
-        value === 'All' ||
-        value === 'NBT' ||
-        value === 'Models' ||
-        value === 'Sounds' ||
-        value === 'JSON' ||
-        value === 'Other'
-      ) {
+      if (value === 'All' || isAssetKind(value)) {
         setKind(value)
       }
     },
@@ -154,17 +152,19 @@ export function AssetBrowser({
           }
           if (category === 'Sounds') {
             const mime =
-              Path.extname(selected).toLowerCase() === '.ogg'
+              extname(selected).toLowerCase() === '.ogg'
                 ? 'audio/ogg'
-                : Path.extname(selected).toLowerCase() === '.mp3'
+                : extname(selected).toLowerCase() === '.mp3'
                 ? 'audio/mpeg'
-                : Path.extname(selected).toLowerCase() === '.flac'
+                : extname(selected).toLowerCase() === '.flac'
                 ? 'audio/flac'
                 : 'audio/wav'
             audioURL = URL.createObjectURL(
               new Blob([new Uint8Array(buffer)], { type: mime })
             )
             setPreview({ path: selected, audio: audioURL })
+          } else if (category === 'Textures') {
+            setPreview({ path: selected, image: pngDataURL(buffer) })
           } else if (category === 'NBT') {
             const value = await parseNBT(buffer)
             if (!cancelled) {
@@ -174,7 +174,11 @@ export function AssetBrowser({
                 raw: JSON.stringify(value, null, 2),
               })
             }
-          } else if (category === 'JSON' || category === 'Models') {
+          } else if (
+            category === 'JSON' ||
+            category === 'Models' ||
+            category === 'Animations'
+          ) {
             const text = buffer.toString('utf8').replace(/^\uFEFF/, '')
             try {
               setPreview({ path: selected, value: JSON.parse(text), raw: text })
@@ -213,7 +217,7 @@ export function AssetBrowser({
   )
   const groups = new Map<string, string[]>()
   for (const path of filtered.slice(0, 3000)) {
-    const group = `${assetKind(path)} / ${Path.dirname(path)}`
+    const group = `${assetKind(path)} / ${dirname(path)}`
     const existing = groups.get(group) ?? []
     existing.push(path)
     groups.set(group, existing)
@@ -229,7 +233,7 @@ export function AssetBrowser({
             onChange={changeQuery}
           />
           <select aria-label="Asset type" value={kind} onChange={changeKind}>
-            {['All', 'NBT', 'Models', 'Sounds', 'JSON', 'Other'].map(type => (
+            {['All', ...AssetKinds].map(type => (
               <option key={type}>{type}</option>
             ))}
           </select>
@@ -259,7 +263,7 @@ export function AssetBrowser({
                   aria-pressed={selected === path}
                   onClick={selectAsset}
                 >
-                  {Path.basename(path)}
+                  {basename(path)}
                 </button>
               ))}
             </section>
@@ -275,6 +279,13 @@ export function AssetBrowser({
         )}
         {selected && preview === null && <p role="status">Loading preview…</p>}
         {preview?.error && <p role="alert">{preview.error}</p>}
+        {preview?.image && (
+          <img
+            className="asset-texture"
+            src={preview.image}
+            alt={preview.path}
+          />
+        )}
         {preview?.audio && (
           // Arbitrary repository sound assets do not have a caption track.
           // eslint-disable-next-line jsx-a11y/media-has-caption
@@ -295,8 +306,21 @@ export function AssetBrowser({
               <pre>{preview.raw}</pre>
             ) : (
               <>
-                {assetKind(preview.path) === 'Models' && (
-                  <ModelViewer key={preview.path} value={preview.value} />
+                {(assetKind(preview.path) === 'Models' ||
+                  isAssetModel(preview.value)) && (
+                  <ModelViewer
+                    key={`${preview.path}:${revision}`}
+                    value={preview.value}
+                    repositoryPath={repository.path}
+                    path={preview.path}
+                    paths={paths}
+                  />
+                )}
+                {assetKind(preview.path) === 'Animations' && (
+                  <p>
+                    Select a GeckoLib model and choose this file in its
+                    Animation file menu to preview these clips.
+                  </p>
                 )}
                 <DataTree key={preview.path} value={preview.value} />
               </>

@@ -1,22 +1,47 @@
-import * as Path from 'path'
+import { extname, isAbsolute, relative, resolve, sep } from 'path'
 import { open, realpath } from 'fs/promises'
 import { promisify } from 'util'
 import { unzip } from 'zlib'
-import { git } from './git/core'
+import { git } from './git'
 import { Repository } from '../models/repository'
 
-export type AssetKind = 'NBT' | 'Models' | 'Sounds' | 'JSON' | 'Other'
+export const AssetKinds = [
+  'NBT',
+  'Models',
+  'Sounds',
+  'JSON',
+  'Textures',
+  'Animations',
+  'Other',
+] as const
+export type AssetKind = typeof AssetKinds[number]
+
+/** Narrow a type-filter value received from the browser. */
+export function isAssetKind(value: string): value is AssetKind {
+  return AssetKinds.some(kind => kind === value)
+}
 
 /** Classify repository assets without opening them. */
 export function assetKind(path: string): AssetKind {
-  const extension = Path.extname(path).toLowerCase()
+  const normalized = path.replace(/\\/g, '/').toLowerCase()
+  const extension = extname(path).toLowerCase()
   if (
     ['.nbt', '.dat', '.schematic', '.schem', '.litematic'].includes(extension)
   ) {
     return 'NBT'
   }
-  if (extension === '.bbmodel') {
+  if (
+    extension === '.bbmodel' ||
+    normalized.endsWith('.geo.json') ||
+    /(?:^|\/)assets\/[^/]+\/models\/.*\.json$/.test(normalized)
+  ) {
     return 'Models'
+  }
+  if (normalized.endsWith('.animation.json')) {
+    return 'Animations'
+  }
+  if (extension === '.png') {
+    return 'Textures'
   }
   if (['.ogg', '.wav', '.mp3', '.flac'].includes(extension)) {
     return 'Sounds'
@@ -39,12 +64,12 @@ export async function listAssets(
 /** Read a bounded regular file, refusing symlinks which escape the repository. */
 export async function readAsset(root: string, path: string): Promise<Buffer> {
   const base = await realpath(root)
-  const fullPath = await realpath(Path.resolve(base, path))
-  const relative = Path.relative(base, fullPath)
+  const fullPath = await realpath(resolve(base, path))
+  const relativePath = relative(base, fullPath)
   if (
-    relative === '..' ||
-    relative.startsWith(`..${Path.sep}`) ||
-    Path.isAbsolute(relative)
+    relativePath === '..' ||
+    relativePath.startsWith(`..${sep}`) ||
+    isAbsolute(relativePath)
   ) {
     throw new Error('Asset is outside the repository')
   }
