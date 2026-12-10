@@ -1,0 +1,74 @@
+.repository-assets {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.asset-browser {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+
+  .asset-files {
+    width: 300px;
+    flex-shrink: 0;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 12px;
+    border-right: 1px solid var(--box-border-color);
+
+    section > button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      overflow-wrap: anywhere;
+      margin-bottom: 3px;
+    }
+
+    button[aria-pressed='true'] {
+      background: var(--box-selected-active-background-color);
+      color: var(--box-selected-active-text-color);
+    }
+  }
+
+  .asset-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    input {
+      width: 100%;
+    }
+  }
+
+  .asset-preview {
+    flex: 1;
+    min-width: 0;
+    padding: 16px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+
+    pre {
+      white-space: pre-wrap;
+    }
+    audio {
+      width: 100%;
+    }
+  }
+
+  .asset-tree {
+    margin-left: 12px;
+  }
+  .asset-value {
+    margin-left: 12px;
+    font-family: var(--font-family-monospace);
+  }
+  .asset-model {
+    display: block;
+    width: 100%;
+    max-height: 420px;
+  }
+}

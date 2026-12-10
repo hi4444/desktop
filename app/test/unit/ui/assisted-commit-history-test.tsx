@@ -167,6 +167,7 @@ async function renderHistory(t: TestContext) {
   }
   return {
     ...h,
+    ref,
     repository,
     rerender,
     setRun,
@@ -175,6 +176,35 @@ async function renderHistory(t: TestContext) {
     assertActionsLocked,
   }
 }
+
+describe('repository asset navigation', () => {
+  it('opens Assets and cycles back to History with Ctrl+Shift+Tab', async t => {
+    const h = await renderHistory(t)
+    fireEvent.click(screen.getByRole('tab', { name: 'Assets' }))
+    assert.ok(screen.getByRole('main', { name: 'Asset preview' }))
+    assert.equal(
+      screen.getByRole('tab', { name: 'Assets' }).getAttribute('aria-selected'),
+      'true'
+    )
+    act(() => {
+      // The shared harness disables global listeners; invoke the key handler directly.
+      h.ref.current?.['onGlobalKeyDown'](
+        new window.KeyboardEvent('keydown', {
+          key: 'Tab',
+          ctrlKey: true,
+          shiftKey: true,
+        })
+      )
+    })
+    assert.equal(screen.queryByRole('main', { name: 'Asset preview' }), null)
+    assert.equal(
+      screen
+        .getByRole('tab', { name: 'History' })
+        .getAttribute('aria-selected'),
+      'true'
+    )
+  })
+})
 
 function errorState(
   retry: 'recovery' | 'refresh' | null,

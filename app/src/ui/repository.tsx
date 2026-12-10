@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { AssetBrowser } from './asset-browser'
 import { Repository } from '../models/repository'
 import { Commit, CommitOneLine } from '../models/commit'
 import { TipState } from '../models/tip'
@@ -147,6 +148,7 @@ interface IRepositoryViewProps {
 }
 
 interface IRepositoryViewState {
+  readonly showingAssets: boolean
   readonly changesListScrollTop: number
   readonly compareListScrollTop: number
 }
@@ -154,6 +156,7 @@ interface IRepositoryViewState {
 const enum Tab {
   Changes = 0,
   History = 1,
+  Assets = 2,
 }
 
 export class RepositoryView extends React.Component<
@@ -177,6 +180,7 @@ export class RepositoryView extends React.Component<
     super(props)
 
     this.state = {
+      showingAssets: false,
       changesListScrollTop: 0,
       compareListScrollTop: 0,
     }
@@ -224,7 +228,10 @@ export class RepositoryView extends React.Component<
         : Tab.History
 
     return (
-      <TabBar selectedIndex={selectedTab} onTabClicked={this.onTabClicked}>
+      <TabBar
+        selectedIndex={this.state.showingAssets ? Tab.Assets : selectedTab}
+        onTabClicked={this.onTabClicked}
+      >
         <span className="with-indicator" id="changes-tab">
           <span>Changes</span>
           {this.renderChangesBadge()}
@@ -233,6 +240,7 @@ export class RepositoryView extends React.Component<
         <div className="with-indicator" id="history-tab">
           <span>History</span>
         </div>
+        <span>Assets</span>
       </TabBar>
     )
   }
@@ -658,6 +666,19 @@ export class RepositoryView extends React.Component<
   }
 
   public render() {
+    if (this.state.showingAssets) {
+      return (
+        <UiView id="repository">
+          <div className="repository-assets">
+            {this.renderTabs()}
+            <AssetBrowser
+              key={this.props.repository.path}
+              repository={this.props.repository}
+            />
+          </div>
+        </UiView>
+      )
+    }
     return (
       <UiView id="repository">
         {this.renderSidebar()}
@@ -687,7 +708,13 @@ export class RepositoryView extends React.Component<
     window.removeEventListener('keydown', this.onGlobalKeyDown)
   }
 
-  public componentDidUpdate(): void {
+  public componentDidUpdate(prevProps: IRepositoryViewProps): void {
+    if (
+      prevProps.state.selectedSection !== this.props.state.selectedSection &&
+      this.state.showingAssets
+    ) {
+      this.setState({ showingAssets: false })
+    }
     if (this.focusChangesNeeded) {
       this.focusChangesNeeded = false
       this.changesSidebarRef.current?.focus()
@@ -708,28 +735,28 @@ export class RepositoryView extends React.Component<
       return
     }
 
-    // Toggle tab selection on Ctrl+Tab. Note that we don't care
-    // about the shift key here, we can get away with that as long
-    // as there's only two tabs.
+    // Cycle repository views, including the asset browser.
     if (event.ctrlKey && event.key === 'Tab') {
-      this.changeTab()
+      this.changeTab(event.shiftKey)
       event.preventDefault()
     }
   }
 
-  private changeTab() {
-    const section =
-      this.props.state.selectedSection === RepositorySectionTab.History
-        ? RepositorySectionTab.Changes
-        : RepositorySectionTab.History
-
-    this.props.dispatcher.changeRepositorySection(
-      this.props.repository,
-      section
-    )
+  private changeTab(backwards: boolean) {
+    const current = this.state.showingAssets
+      ? Tab.Assets
+      : this.props.state.selectedSection === RepositorySectionTab.History
+      ? Tab.History
+      : Tab.Changes
+    const next = (current + (backwards ? 2 : 1)) % 3
+    this.onTabClicked(next)
   }
 
   private onTabClicked = (tab: Tab) => {
+    this.setState({ showingAssets: tab === Tab.Assets })
+    if (tab === Tab.Assets) {
+      return
+    }
     const section =
       tab === Tab.History
         ? RepositorySectionTab.History
